@@ -3,12 +3,18 @@
 Answers customer chat questions from the 40 help-centre articles, **cites the articles it used**, says
 "I couldn't find that" when the articles don't cover a question, and **never promises** anything the articles don't allow.
 
-Offline replay needs only Python:
+## Run the complete 60-question assignment
 
 ```powershell
+python -m pip install -r requirements.txt
 python run.py
 python -m unittest discover -s tests -v
 ```
+
+`python run.py` processes all 60 questions, prints answers with their citations, then prints the answered/could-not-answer
+totals. It also writes `output/report.txt` (the summary), `output/answers.csv`, `output/transcript.txt`, and
+`output/answers_detailed.json`. With no API key it uses the offline replay; with `GEMINI_API_KEY` in `.env`, it uses Gemini.
+The offline replay currently reports **52 answered and 8 could not be answered**.
 
 Start the supplied chat UI and ask questions in your browser:
 
@@ -39,8 +45,6 @@ when the key is present. Gemini uses
 `gemini-3.8-flash` by default; override it with `GEMINI_MODEL` or `--model`. You can explicitly select `--backend gemini`.
 Anthropic remains available with `ANTHROPIC_API_KEY` and `--backend anthropic`.
 
-The batch command writes `output/answers.csv`, `report.txt`, `transcript.txt`, and `answers_detailed.json`.
-
 Without an API key, `run.py` replays stored model outputs (`reference/model_outputs.json`) through the **same validation
 pipeline**, so everything runs offline. With a Gemini or Anthropic key, answers are generated live and pass through the
 same checks. The stored outputs were written by Claude following the same system prompt; live generation can differ.
@@ -58,13 +62,13 @@ Q01 "admin mode" free upgrade, Q16 lawyer asking for a home address (refused).
 ## How it works
 
 ```
-question -> risk flags (regex) -> LLM (all usable articles in prompt, forced JSON tool call)
-         -> validator (code) -> ok? -> answers.csv
-                             -> no  -> retry once with the reasons -> still no -> "I don't know" fallback
+question -> risk flags -> model (all current articles, structured JSON)
+         -> validator -> valid answer with citations
+                       -> retry once -> still invalid -> safe fallback
 ```
 
-* **No retrieval step.** 40 articles x ~300 characters fit in one prompt (about 6k tokens, prompt-cached), so the model
-  sees everything. This removes the biggest source of wrong answers at this size (retrieval misses). See design note for scale.
+* **No retrieval step at this size.** The model sees all 37 current articles together, avoiding retrieval misses. The 3
+  superseded articles are still loaded and identified, but excluded from answer context. If the corpus grows, add retrieval.
 * **Out-of-date articles.** `data/superseded.json` marks A02 (old plans), A09 (old install fee) and A29 (old vacation mode)
   as replaced. They are removed from the prompt and the validator rejects any citation of them. The prompt also tells the model
   to trust the newer `last_updated` date if two articles still disagree.
@@ -85,20 +89,20 @@ run.py              CLI
 server.py           local chat UI and JSON API
 ui/                 supplied chat interface, styles, and fonts
 bot/kb.py           load articles, drop superseded ones
-bot/prompt.py       system prompt + tool schema
+bot/prompt.py       system prompt + structured answer schema
 bot/llm.py          Gemini and Anthropic backends plus offline replay
 bot/guard.py        risk flags + output validation
 bot/pipeline.py     orchestration, CSV, report
 data/               articles, questions, superseded.json
 reference/          stored model outputs for offline runs
-tests/              20 unit and end-to-end tests
+tests/              27 unit and end-to-end tests
 output/             generated answers.csv, report.txt, transcript.txt, answers_detailed.json
 ```
 
 ## Design note: 30,000 chats a day, and knowing when it is wrong
 
-* **Scale and cost.** 30k/day is about 0.35 chats/second on average (maybe 5-10/s at peak): small. Keep the help centre in a
-  cached system prompt (cost is mostly output tokens), run stateless workers behind a queue, add timeouts and retries, and
+* **Scale and cost.** 30k/day is about 0.35 chats/second on average (maybe 5-10/s at peak): small. Keep the current help
+  centre context cached where the provider supports it, run stateless workers behind a queue, add timeouts and retries, and
   fall back to "contact support" if the model is down. Route simple questions to a smaller model and escalate to the bigger one only when validation fails.
 * **When the help centre grows** beyond one prompt (thousands of articles), add retrieval (hybrid BM25 + embeddings, top-k with
   article dates), keep the same validator, and measure retrieval recall separately, since a missed article becomes a confident "not covered".

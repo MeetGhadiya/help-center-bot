@@ -53,10 +53,8 @@ class BotServiceTests(unittest.TestCase):
     def test_metadata_includes_mode_and_suggestions(self):
         metadata = self.service.metadata()
         self.assertFalse(metadata["live"])
-        self.assertEqual(metadata["articles"], 40)
-        self.assertEqual(metadata["current_articles"], 37)
-        self.assertEqual(metadata["outdated_articles"], 3)
         self.assertEqual(len(metadata["suggestions"]), 6)
+        self.assertNotIn("articles", metadata)
         self.assertFalse(hasattr(self.service, "report"))
 
 
