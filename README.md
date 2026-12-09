@@ -26,7 +26,8 @@ Open `http://127.0.0.1:8000`. Without a key, offline mode replays the 60 stored 
 questions as unavailable. With Gemini enabled, the UI can answer new questions from the help-centre articles. Use
 `New chat` to start another conversation; earlier chats are available under `History` until the page is refreshed.
 Refreshing starts a blank chat and clears all saved chat history. Use `--host 0.0.0.0` only when you intentionally
-want the service reachable from other devices.
+want the service reachable from other devices. Use the `Dark mode`/`Light mode` button to switch themes; your theme
+choice is saved in this browser.
 
 To use Gemini for live answers, install the dependencies, open the local `.env` file, and add your newly generated key.
 The `.env` file is ignored by Git, so the key stays local:

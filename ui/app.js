@@ -3,6 +3,7 @@ const thread = $("thread"), input = $("input"), form = $("form"), sendBtn = form
 const newChatBtn = $("newChatBtn"), welcomeTemplate = $("welcomeTemplate");
 const HISTORY_KEY = "hearth-fibre-chat-history";
 const ACTIVE_CHAT_KEY = "hearth-fibre-active-chat";
+const THEME_KEY = "hearth-fibre-theme";
 const LABEL = { answered: "Answered", partial: "Partly answered", not_covered: "Not in help centre", refused: "Can't do that" };
 let suggestions = [];
 let requestId = 0;
@@ -185,6 +186,28 @@ $("dClose").onclick = () => ($("drawer").hidden = true);
 $("historyBtn").onclick = showHistory;
 $("historyClose").onclick = () => ($("historyDrawer").hidden = true);
 newChatBtn.onclick = startNewChat;
+
+const themeBtn = $("themeBtn");
+const storedTheme = localStorage.getItem(THEME_KEY);
+const systemTheme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+let currentTheme = storedTheme === "dark" || storedTheme === "light" ? storedTheme : systemTheme;
+
+function updateThemeButton() {
+  themeBtn.textContent = currentTheme === "dark" ? "Light mode" : "Dark mode";
+  themeBtn.setAttribute("aria-label", `Switch to ${currentTheme === "dark" ? "light" : "dark"} mode`);
+  themeBtn.setAttribute("aria-pressed", String(currentTheme === "dark"));
+}
+
+if (storedTheme === "dark" || storedTheme === "light") {
+  document.documentElement.dataset.theme = storedTheme;
+}
+updateThemeButton();
+themeBtn.onclick = () => {
+  currentTheme = currentTheme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = currentTheme;
+  localStorage.setItem(THEME_KEY, currentTheme);
+  updateThemeButton();
+};
 
 showWelcome();
 
