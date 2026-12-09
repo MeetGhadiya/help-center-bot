@@ -10,6 +10,16 @@ python run.py
 python -m unittest discover -s tests -v
 ```
 
+Start the supplied chat UI and ask questions in your browser:
+
+```powershell
+python server.py
+```
+
+Open `http://127.0.0.1:8000`. Offline mode answers the 60 sample questions; other questions are clearly marked as
+unavailable in the demo. To use the live model in the UI, set `ANTHROPIC_API_KEY` as shown below before starting
+the server. Use `--host 0.0.0.0` only when you intentionally want the service reachable from other devices.
+
 For live answers, install the optional Anthropic dependency, set your API key in PowerShell, then run:
 
 ```powershell
@@ -17,6 +27,8 @@ python -m pip install -r requirements.txt
 $env:ANTHROPIC_API_KEY = "your-api-key"
 python run.py --backend anthropic
 ```
+
+For the live UI, use `python server.py --backend anthropic` instead.
 
 Both modes write `output/answers.csv`, `report.txt`, `transcript.txt`, and `answers_detailed.json`.
 
@@ -62,6 +74,8 @@ question -> risk flags (regex) -> LLM (all usable articles in prompt, forced JSO
 ## Layout
 ```
 run.py              CLI
+server.py           local chat UI and JSON API
+ui/                 supplied chat interface, styles, and fonts
 bot/kb.py           load articles, drop superseded ones
 bot/prompt.py       system prompt + tool schema
 bot/llm.py          Anthropic backend (cached prompt, forced tool call) and replay backend
