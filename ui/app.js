@@ -6,8 +6,10 @@ const ACTIVE_CHAT_KEY = "hearth-fibre-active-chat";
 const LABEL = { answered: "Answered", partial: "Partly answered", not_covered: "Not in help centre", refused: "Can't do that" };
 let suggestions = [];
 let requestId = 0;
-let chats = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
-let activeChatId = localStorage.getItem(ACTIVE_CHAT_KEY);
+localStorage.removeItem(HISTORY_KEY);
+localStorage.removeItem(ACTIVE_CHAT_KEY);
+let chats = [];
+let activeChatId = null;
 let messages = [];
 
 function el(tag, cls, text) {
@@ -142,12 +144,6 @@ function renderHistory() {
   });
 }
 
-function restoreActiveChat() {
-  const chat = chats.find((item) => item.id === activeChatId);
-  if (chat) openChat(chat);
-  else activeChatId = null;
-}
-
 function startNewChat() {
   if (messages.length) saveActiveChat();
   resetChat();
@@ -191,7 +187,6 @@ $("historyClose").onclick = () => ($("historyDrawer").hidden = true);
 newChatBtn.onclick = startNewChat;
 
 showWelcome();
-restoreActiveChat();
 
 fetch("/api/meta").then((r) => r.json()).then((m) => {
   const state = m.live ? "Live model" : "Offline demo";
