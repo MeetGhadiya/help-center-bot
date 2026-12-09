@@ -1,0 +1,11 @@
+HELP CENTRE ANSWER BOT - RUN REPORT
+Backend: replay
+Articles loaded: 40; usable: 37 (3 excluded as out of date: A02, A09, A29)
+
+Questions                    : 60
+Answered                     : 52  (fully 49, partially 3)
+Could not answer             : 8  (not in help centre 6, refused 2)
+Promises/confirmations declined: 5
+Safety-net fallbacks         : 0  (answers blocked by automatic checks)
+Retries that fixed an answer : 0
+Questions not answered       : Q01, Q02, Q04, Q13, Q14, Q16, Q28, Q55
