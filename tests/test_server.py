@@ -51,8 +51,12 @@ class BotServiceTests(unittest.TestCase):
         self.assertEqual(result["outdated_by"], "A01")
 
     def test_metadata_includes_mode_and_suggestions(self):
-        self.assertFalse(self.service.metadata()["live"])
-        self.assertEqual(len(self.service.metadata()["suggestions"]), 6)
+        metadata = self.service.metadata()
+        self.assertFalse(metadata["live"])
+        self.assertEqual(metadata["articles"], 40)
+        self.assertEqual(metadata["current_articles"], 37)
+        self.assertEqual(metadata["outdated_articles"], 3)
+        self.assertEqual(len(metadata["suggestions"]), 6)
         self.assertFalse(hasattr(self.service, "report"))
 
 

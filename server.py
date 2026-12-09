@@ -72,7 +72,9 @@ class BotService:
     def metadata(self) -> dict:
         return {
             "live": self.live,
-            "articles": len(self.kb.usable()),
+            "articles": len(self.kb.articles),
+            "current_articles": len(self.kb.usable()),
+            "outdated_articles": len(self.kb.superseded),
             "suggestions": [item["question"] for item in self.questions[:6]],
         }
 

@@ -194,7 +194,9 @@ showWelcome();
 restoreActiveChat();
 
 fetch("/api/meta").then((r) => r.json()).then((m) => {
-  $("mode").textContent = m.live ? "Live model · answers from " + m.articles + " articles" : "Offline demo · answers from " + m.articles + " articles";
+  const state = m.live ? "Live model" : "Offline demo";
+  const outdated = m.outdated_articles ? ` · ${m.outdated_articles} outdated excluded` : "";
+  $("mode").textContent = `Hearth Fibre · ${state} · ${m.current_articles} current of ${m.articles} articles${outdated}`;
   suggestions = m.suggestions;
   const chips = $("chips");
   if (chips) showWelcome();
