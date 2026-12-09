@@ -18,10 +18,33 @@ class BotServiceTests(unittest.TestCase):
         self.assertEqual(result["status"], "answered")
         self.assertEqual(result["sources"][0]["id"], "A01")
 
-    def test_unknown_offline_question_is_marked_as_demo_miss(self):
+    def test_question_outside_supplied_set_is_marked_as_offline_miss(self):
         result = self.service.answer("Can I use a satellite connection?")
         self.assertTrue(result["demo_miss"])
+        self.assertEqual(result["status"], "not_covered")
         self.assertEqual(result["sources"], [])
+
+    def test_live_backend_handles_questions_outside_sample_set(self):
+        from unittest.mock import patch
+
+        class FakeLiveBackend:
+            name = "gemini"
+            can_retry = False
+
+            def answer(self, qid, question, flags, kb, feedback=None):
+                self.question = question
+                return {
+                    "status": "not_covered",
+                    "answer": "I couldn't find that information in the help centre.",
+                    "article_ids": [],
+                }
+
+        backend = FakeLiveBackend()
+        with patch("server.create_backend", return_value=backend):
+            live_service = BotService("gemini", None)
+        result = live_service.answer("Can I use a satellite connection?")
+        self.assertEqual(backend.question, "Can I use a satellite connection?")
+        self.assertNotIn("demo_miss", result)
 
     def test_article_endpoint_data_marks_superseded_articles(self):
         result = self.service.article("A02")

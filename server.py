@@ -11,7 +11,7 @@ from urllib.parse import unquote, urlsplit
 
 from bot import pipeline
 from bot.kb import KnowledgeBase
-from bot.llm import AnthropicBackend, ReplayBackend
+from bot.llm import ReplayBackend, create_backend
 from bot.prompt import FALLBACK_ANSWER
 
 ROOT = Path(__file__).parent
@@ -22,18 +22,14 @@ def normalize_question(question: str) -> str:
 
 
 class BotService:
-    def __init__(self, backend_choice: str, model: str):
+    def __init__(self, backend_choice: str, model: str | None):
         self.kb = KnowledgeBase(ROOT / "data/articles", ROOT / "data/superseded.json")
         self.questions = pipeline.load_questions(ROOT / "data/questions.csv")
         self.question_ids = {
             normalize_question(item["question"]): item["id"] for item in self.questions
         }
-        self.live = backend_choice == "anthropic"
-        self.backend = (
-            AnthropicBackend(model)
-            if self.live
-            else ReplayBackend(ROOT / "reference/model_outputs.json")
-        )
+        self.backend = create_backend(backend_choice, model)
+        self.live = self.backend.name in {"anthropic", "gemini"}
         sample_backend = ReplayBackend(ROOT / "reference/model_outputs.json")
         sample_records = pipeline.run(self.questions, sample_backend, self.kb)
         self.report = pipeline.summarise(sample_records)
@@ -145,17 +141,15 @@ def main() -> int:
     parser.add_argument("--port", type=int, default=8000)
     parser.add_argument(
         "--backend",
-        choices=["auto", "anthropic", "replay"],
+        choices=["auto", "gemini", "anthropic", "replay"],
         default="auto",
-        help="auto uses Anthropic when ANTHROPIC_API_KEY is set; otherwise replay",
+        help="auto prefers Gemini, then Anthropic, then offline replay",
     )
-    parser.add_argument("--model", default=os.environ.get("HC_MODEL", "claude-sonnet-5-5"))
+    parser.add_argument("--model", help="model name (defaults to GEMINI_MODEL or HC_MODEL)")
     args = parser.parse_args()
 
-    backend_choice = args.backend
-    if backend_choice == "auto":
-        backend_choice = "anthropic" if os.environ.get("ANTHROPIC_API_KEY") else "replay"
-    service = BotService(backend_choice, args.model)
+    model = args.model or os.environ.get("GEMINI_MODEL")
+    service = BotService(args.backend, model)
     server = ThreadingHTTPServer((args.host, args.port), make_handler(service))
     print(f"Hearth Fibre Help is running at http://{args.host}:{args.port}")
     print(f"Backend: {service.backend.name}")

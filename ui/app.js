@@ -31,7 +31,7 @@ function addBot(r) {
   m.append(el("span", "badge " + r.status, LABEL[r.status] || r.status));
   m.append(el("div", "", r.answer));
   if (r.declined_promise) m.append(el("div", "note", "I can't promise or confirm this. The answer above is what the help centre says."));
-  if (r.demo_miss) m.append(el("div", "note", "Offline demo: only the 60 sample questions have stored answers. Set ANTHROPIC_API_KEY to ask anything."));
+  if (r.demo_miss) m.append(el("div", "note", "Offline mode only has stored answers for the 60 sample questions. Set GEMINI_API_KEY to ask other questions."));
   if (r.sources.length) {
     const s = el("div", "sources");
     s.append(el("span", "", "Source:"));

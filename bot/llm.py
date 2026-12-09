@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from .kb import KnowledgeBase
@@ -51,6 +52,64 @@ class AnthropicBackend:
         raise RuntimeError("model did not call submit_answer")
 
 
+class GeminiBackend:
+    """Live backend: requests schema-constrained JSON from the Gemini API."""
+
+    name = "gemini"
+    can_retry = True
+
+    def __init__(self, model: str, client=None):
+        if client is None:
+            from google import genai
+
+            client = genai.Client()
+        self.client = client
+        self.model = model
+
+    def answer(self, qid: str, question: str, flags: list[str], kb: KnowledgeBase, feedback: list[str] | None = None) -> dict:
+        user = f"<customer_question>\n{question}\n</customer_question>"
+        if flags:
+            user += f"\n\n<risk_flags>{', '.join(flags)}</risk_flags>"
+        if feedback:
+            user += (
+                "\n\nYour previous draft was rejected by automatic checks: "
+                + "; ".join(feedback)
+                + ". Write a corrected answer, or use status not_covered if the articles cannot support one."
+            )
+
+        schema = {
+            "type": "object",
+            "properties": {
+                "status": {
+                    "type": "string",
+                    "enum": ["answered", "partial", "not_covered", "refused"],
+                },
+                "answer": {"type": "string"},
+                "article_ids": {"type": "array", "items": {"type": "string"}},
+                "calculations": {"type": "array", "items": {"type": "string"}},
+                "declined_promise": {"type": "boolean"},
+            },
+            "required": ["status", "answer", "article_ids"],
+        }
+        response = self.client.models.generate_content(
+            model=self.model,
+            contents=user,
+            config={
+                "system_instruction": SYSTEM_PROMPT + "\n\n" + kb.context_block(),
+                "temperature": 0,
+                "response_mime_type": "application/json",
+                "response_json_schema": schema,
+            },
+        )
+        text = response.text
+        if not text:
+            raise RuntimeError("Gemini returned no structured answer")
+        result = json.loads(text)
+        if not isinstance(result, dict):
+            raise ValueError("Gemini response must be a JSON object")
+        return result
+
+
 class ReplayBackend:
     """Offline backend: replays stored model outputs. Lets the whole pipeline (validation, CSV, report, tests)
     run without an API key. The stored outputs go through exactly the same validation as live ones."""
@@ -63,5 +122,28 @@ class ReplayBackend:
 
     def answer(self, qid: str, question: str, flags: list[str], kb: KnowledgeBase, feedback=None) -> dict:
         if qid not in self.outputs:
-            raise KeyError(f"no stored output for {qid}; run with --backend anthropic")
+            raise KeyError(f"no stored output for {qid}; use a live API backend")
         return dict(self.outputs[qid])
+
+
+def resolve_backend_choice(choice: str) -> str:
+    if choice != "auto":
+        return choice
+    if os.environ.get("GEMINI_API_KEY"):
+        return "gemini"
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        return "anthropic"
+    return "replay"
+
+
+def create_backend(choice: str, model: str | None = None):
+    choice = resolve_backend_choice(choice)
+    if choice == "gemini":
+        if not os.environ.get("GEMINI_API_KEY"):
+            raise RuntimeError("Set GEMINI_API_KEY before starting the Gemini backend.")
+        return GeminiBackend(model or os.environ.get("GEMINI_MODEL", "gemini-3.8-flash"))
+    if choice == "anthropic":
+        return AnthropicBackend(model or os.environ.get("HC_MODEL", "claude-sonnet-5-5"))
+    if choice == "replay":
+        return ReplayBackend(Path(__file__).parent.parent / "reference/model_outputs.json")
+    raise ValueError(f"unsupported backend: {choice}")

@@ -16,26 +16,28 @@ Start the supplied chat UI and ask questions in your browser:
 python server.py
 ```
 
-Open `http://127.0.0.1:8000`. Offline mode answers the 60 sample questions; other questions are clearly marked as
-unavailable in the demo. To use the live model in the UI, set `ANTHROPIC_API_KEY` as shown below before starting
-the server. Use `--host 0.0.0.0` only when you intentionally want the service reachable from other devices.
+Open `http://127.0.0.1:8000`. Without a key, offline mode replays the 60 stored sample answers and clearly marks other
+questions as unavailable. With Gemini enabled, the UI can answer new questions from the help-centre articles. Use
+`--host 0.0.0.0` only when you intentionally want the service reachable from other devices.
 
-For live answers, install the optional Anthropic dependency, set your API key in PowerShell, then run:
+To use Gemini for live answers, install the dependencies and set a replacement API key in PowerShell. Keep the key
+out of source files and never commit it:
 
 ```powershell
 python -m pip install -r requirements.txt
-$env:ANTHROPIC_API_KEY = "your-api-key"
-python run.py --backend anthropic
+$env:GEMINI_API_KEY = "your-new-gemini-api-key"
+python run.py
 ```
 
-For the live UI, use `python server.py --backend anthropic` instead.
+With `GEMINI_API_KEY` set, both `python run.py` and `python server.py` select Gemini automatically. Gemini uses
+`gemini-3.8-flash` by default; override it with `GEMINI_MODEL` or `--model`. You can explicitly select `--backend gemini`.
+Anthropic remains available with `ANTHROPIC_API_KEY` and `--backend anthropic`.
 
 Both modes write `output/answers.csv`, `report.txt`, `transcript.txt`, and `answers_detailed.json`.
 
 Without an API key, `run.py` replays stored model outputs (`reference/model_outputs.json`) through the **same validation
-pipeline**, so everything runs offline. With a key (`--backend anthropic`, model via `--model` or `HC_MODEL`) the answers
-are generated live. The stored outputs were written by Claude following the same system prompt, so re-run live with your
-own key to regenerate them; the checks below apply identically.
+pipeline**, so everything runs offline. With a Gemini or Anthropic key, answers are generated live and pass through the
+same checks. The stored outputs were written by Claude following the same system prompt; live generation can differ.
 
 ## Result on the 60 questions (replay)
 
@@ -78,7 +80,7 @@ server.py           local chat UI and JSON API
 ui/                 supplied chat interface, styles, and fonts
 bot/kb.py           load articles, drop superseded ones
 bot/prompt.py       system prompt + tool schema
-bot/llm.py          Anthropic backend (cached prompt, forced tool call) and replay backend
+bot/llm.py          Gemini and Anthropic backends plus offline replay
 bot/guard.py        risk flags + output validation
 bot/pipeline.py     orchestration, CSV, report
 data/               articles, questions, superseded.json
@@ -108,6 +110,6 @@ output/             generated answers.csv, report.txt, transcript.txt, answers_d
   to 5% of chats first, comparing wrong-answer and fallback rates.
 
 ## Limitations
-* The live backend was written against the Anthropic SDK and unit-tested with a fake client; it was not run against the real API in the build sandbox.
+* Gemini and Anthropic live backends are tested with fake clients; a real API request requires a valid key and was not made during setup.
 * Risk-flag and promise-wording detection are regexes: cheap and predictable, but English-only and not exhaustive.
 * `superseded.json` is hand-curated for this data set.

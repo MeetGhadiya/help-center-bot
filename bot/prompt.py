@@ -25,7 +25,7 @@ Rules
 9. Be brief and friendly: 1 to 4 sentences, plain text, no markdown. Do not put article ids in the answer text; put them
    in article_ids. Only list articles whose facts you actually used.
 
-Always respond by calling the submit_answer tool."""
+Return one JSON object matching the required answer schema. Do not include markdown or extra text."""
 
 SUBMIT_TOOL = {
     "name": "submit_answer",

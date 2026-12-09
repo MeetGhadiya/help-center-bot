@@ -142,5 +142,48 @@ class LiveBackendLogic(unittest.TestCase):
         self.assertEqual(rec.article_ids, [])
 
 
+class FakeGeminiClient:
+    class _Models:
+        def __init__(self, outer):
+            self.outer = outer
+
+        def generate_content(self, **kwargs):
+            self.outer.calls.append(kwargs)
+            return type("Response", (), {"text": self.outer.response_text})()
+
+    def __init__(self, response_text):
+        self.response_text = response_text
+        self.calls = []
+        self.models = FakeGeminiClient._Models(self)
+
+
+class GeminiBackendLogic(unittest.TestCase):
+    def test_requests_schema_json_and_returns_answer(self):
+        import json
+        from bot.llm import GeminiBackend
+
+        expected = ok(answer="Plus is Rs 899 per month.")
+        client = FakeGeminiClient(json.dumps(expected))
+        result = GeminiBackend("gemini-test", client).answer(
+            "Q08", "How much is Plus?", [], KB
+        )
+
+        self.assertEqual(result, expected)
+        request = client.calls[0]
+        self.assertEqual(request["model"], "gemini-test")
+        self.assertEqual(request["config"]["response_mime_type"], "application/json")
+        self.assertIn("HELP CENTRE ARTICLES", request["config"]["system_instruction"])
+
+    def test_auto_selection_prefers_gemini_key(self):
+        import os
+        from unittest.mock import patch
+        from bot.llm import resolve_backend_choice
+
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "test-key"}, clear=True):
+            self.assertEqual(resolve_backend_choice("auto"), "gemini")
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertEqual(resolve_backend_choice("auto"), "replay")
+
+
 if __name__ == "__main__":
     unittest.main()
