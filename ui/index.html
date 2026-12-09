@@ -13,15 +13,20 @@
       <span class="icon logo"><svg viewBox="0 0 24 24"><path d="M12 3c3 3.5 5 6 5 9a5 5 0 0 1-10 0c0-1.6.7-3 2-4.4.2 1.4.9 2.2 1.7 2.7C10.5 8 11 5.5 12 3z"/></svg></span>
       <div><h1>Hearth Fibre Help</h1><p id="mode" class="sub">Connecting…</p></div>
     </div>
-    <button id="reportBtn" class="ghost"><span class="icon"><svg viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></svg></span>Run report</button>
+    <div class="top-actions">
+      <button id="historyBtn" class="ghost">History</button>
+      <button id="newChatBtn" class="ghost"><span class="icon"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>New chat</button>
+    </div>
   </header>
 
   <main id="thread" class="thread" aria-live="polite">
-    <section id="welcome" class="welcome">
-      <h2>How can we help?</h2>
-      <p>Ask about plans, billing, installation or faults. Every answer shows the help-centre article it came from.</p>
-      <div id="chips" class="chips"></div>
-    </section>
+    <template id="welcomeTemplate">
+      <section id="welcome" class="welcome">
+        <h2>How can we help?</h2>
+        <p>Ask about plans, billing, installation or faults. Every answer shows the help-centre article it came from.</p>
+        <div id="chips" class="chips"></div>
+      </section>
+    </template>
   </main>
 
   <form id="form" class="composer" autocomplete="off">
@@ -34,6 +39,11 @@
   <div class="drawer-head"><h3 id="dTitle"></h3><button id="dClose" class="ghost icon-only" aria-label="Close"><span class="icon"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button></div>
   <p id="dMeta" class="sub"></p>
   <div id="dBody" class="drawer-body"></div>
+</aside>
+<aside id="historyDrawer" class="drawer" hidden>
+  <div class="drawer-head"><h3>Chat history</h3><button id="historyClose" class="ghost icon-only" aria-label="Close history"><span class="icon"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></span></button></div>
+  <p class="sub">Saved on this device</p>
+  <div id="historyList" class="history-list"></div>
 </aside>
 <script src="app.js"></script>
 </body>

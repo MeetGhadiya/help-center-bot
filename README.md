@@ -18,22 +18,28 @@ python server.py
 
 Open `http://127.0.0.1:8000`. Without a key, offline mode replays the 60 stored sample answers and clearly marks other
 questions as unavailable. With Gemini enabled, the UI can answer new questions from the help-centre articles. Use
-`--host 0.0.0.0` only when you intentionally want the service reachable from other devices.
+`New chat` to start another conversation; earlier chats are saved in this browser's local storage and available under
+`History`. Use `--host 0.0.0.0` only when you intentionally want the service reachable from other devices.
 
-To use Gemini for live answers, install the dependencies and set a replacement API key in PowerShell. Keep the key
-out of source files and never commit it:
+To use Gemini for live answers, install the dependencies, open the local `.env` file, and add your newly generated key.
+The `.env` file is ignored by Git, so the key stays local:
 
 ```powershell
 python -m pip install -r requirements.txt
-$env:GEMINI_API_KEY = "your-new-gemini-api-key"
-python run.py
 ```
 
-With `GEMINI_API_KEY` set, both `python run.py` and `python server.py` select Gemini automatically. Gemini uses
+Set the key in `.env`:
+
+```dotenv
+GEMINI_API_KEY=your-new-gemini-api-key
+```
+
+Then start the UI with `python server.py` or run the batch with `python run.py`. Both select Gemini automatically
+when the key is present. Gemini uses
 `gemini-3.8-flash` by default; override it with `GEMINI_MODEL` or `--model`. You can explicitly select `--backend gemini`.
 Anthropic remains available with `ANTHROPIC_API_KEY` and `--backend anthropic`.
 
-Both modes write `output/answers.csv`, `report.txt`, `transcript.txt`, and `answers_detailed.json`.
+The batch command writes `output/answers.csv`, `report.txt`, `transcript.txt`, and `answers_detailed.json`.
 
 Without an API key, `run.py` replays stored model outputs (`reference/model_outputs.json`) through the **same validation
 pipeline**, so everything runs offline. With a Gemini or Anthropic key, answers are generated live and pass through the

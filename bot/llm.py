@@ -5,8 +5,12 @@ import json
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 from .kb import KnowledgeBase
 from .prompt import SUBMIT_TOOL, SYSTEM_PROMPT
+
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 
 class AnthropicBackend:

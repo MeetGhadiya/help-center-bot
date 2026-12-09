@@ -30,9 +30,6 @@ class BotService:
         }
         self.backend = create_backend(backend_choice, model)
         self.live = self.backend.name in {"anthropic", "gemini"}
-        sample_backend = ReplayBackend(ROOT / "reference/model_outputs.json")
-        sample_records = pipeline.run(self.questions, sample_backend, self.kb)
-        self.report = pipeline.summarise(sample_records)
 
     def answer(self, question: str) -> dict:
         question_id = self.question_ids.get(normalize_question(question))
@@ -98,8 +95,6 @@ def make_handler(service: BotService):
             path = urlsplit(self.path).path
             if path == "/api/meta":
                 self.send_json(service.metadata())
-            elif path == "/api/report":
-                self.send_json(service.report)
             elif path.startswith("/api/article/"):
                 article_id = unquote(path.removeprefix("/api/article/"))
                 article = service.article(article_id)

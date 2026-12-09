@@ -1,6 +1,14 @@
 const $ = (id) => document.getElementById(id);
 const thread = $("thread"), input = $("input"), form = $("form"), sendBtn = form.querySelector(".send");
+const newChatBtn = $("newChatBtn"), welcomeTemplate = $("welcomeTemplate");
+const HISTORY_KEY = "hearth-fibre-chat-history";
+const ACTIVE_CHAT_KEY = "hearth-fibre-active-chat";
 const LABEL = { answered: "Answered", partial: "Partly answered", not_covered: "Not in help centre", refused: "Can't do that" };
+let suggestions = [];
+let requestId = 0;
+let chats = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+let activeChatId = localStorage.getItem(ACTIVE_CHAT_KEY);
+let messages = [];
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -9,6 +17,31 @@ function el(tag, cls, text) {
   return e;
 }
 function scroll() { thread.scrollTop = thread.scrollHeight; }
+
+function showWelcome() {
+  thread.replaceChildren(welcomeTemplate.content.cloneNode(true));
+  thread.scrollTop = 0;
+  const chips = $("chips");
+  suggestions.forEach((question) => {
+    const chip = el("button", "chip", question);
+    chip.type = "button";
+    chip.onclick = () => ask(question);
+    chips.append(chip);
+  });
+}
+
+function resetChat() {
+  requestId += 1;
+  sendBtn.disabled = false;
+  activeChatId = null;
+  messages = [];
+  localStorage.removeItem(ACTIVE_CHAT_KEY);
+  input.value = "";
+  $("drawer").hidden = true;
+  $("historyDrawer").hidden = true;
+  showWelcome();
+  input.focus();
+}
 
 async function openArticle(id) {
   const a = await (await fetch("/api/article/" + id)).json();
@@ -23,10 +56,12 @@ async function openArticle(id) {
 function addUser(text) {
   $("welcome")?.remove();
   thread.append(el("div", "msg user", text));
+  messages.push({ role: "user", text });
+  saveActiveChat();
   scroll();
 }
 
-function addBot(r) {
+function createBotMessage(r) {
   const m = el("div", "msg bot");
   m.append(el("span", "badge " + r.status, LABEL[r.status] || r.status));
   m.append(el("div", "", r.answer));
@@ -44,12 +79,89 @@ function addBot(r) {
     });
     m.append(s);
   }
-  thread.append(m);
+  return m;
+}
+
+function addBot(r) {
+  thread.append(createBotMessage(r));
+  messages.push({ role: "bot", response: r });
+  saveActiveChat();
   scroll();
 }
 
+function saveActiveChat() {
+  if (!messages.length) return;
+  const firstQuestion = messages.find((message) => message.role === "user")?.text || "New chat";
+  activeChatId ||= `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const existing = chats.find((chat) => chat.id === activeChatId);
+  const chat = {
+    id: activeChatId,
+    title: firstQuestion.length > 52 ? firstQuestion.slice(0, 49) + "…" : firstQuestion,
+    updatedAt: new Date().toISOString(),
+    messages,
+  };
+  if (existing) Object.assign(existing, chat);
+  else chats.push(chat);
+  chats.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  localStorage.setItem(HISTORY_KEY, JSON.stringify(chats));
+  localStorage.setItem(ACTIVE_CHAT_KEY, activeChatId);
+}
+
+function openChat(chat) {
+  activeChatId = chat.id;
+  messages = chat.messages;
+  localStorage.setItem(ACTIVE_CHAT_KEY, activeChatId);
+  $("welcome")?.remove();
+  $("drawer").hidden = true;
+  $("historyDrawer").hidden = true;
+  thread.replaceChildren();
+  messages.forEach((message) => {
+    if (message.role === "user") thread.append(el("div", "msg user", message.text));
+    else if (message.role === "bot") thread.append(createBotMessage(message.response));
+  });
+  scroll();
+  input.focus();
+}
+
+function renderHistory() {
+  const list = $("historyList");
+  list.replaceChildren();
+  if (!chats.length) {
+    list.append(el("p", "history-empty", "Your saved chats will appear here."));
+    return;
+  }
+  chats.forEach((chat) => {
+    const item = el("button", "history-item");
+    item.type = "button";
+    item.append(
+      el("span", "history-title", chat.title),
+      el("span", "history-date", new Date(chat.updatedAt).toLocaleString())
+    );
+    item.onclick = () => openChat(chat);
+    list.append(item);
+  });
+}
+
+function restoreActiveChat() {
+  const chat = chats.find((item) => item.id === activeChatId);
+  if (chat) openChat(chat);
+  else activeChatId = null;
+}
+
+function startNewChat() {
+  if (messages.length) saveActiveChat();
+  resetChat();
+}
+
+function showHistory() {
+  $("drawer").hidden = true;
+  renderHistory();
+  $("historyDrawer").hidden = false;
+}
+
 async function ask(q) {
-  if (!q.trim()) return;
+  if (!q.trim() || sendBtn.disabled) return;
+  const currentRequest = ++requestId;
   addUser(q);
   input.value = "";
   sendBtn.disabled = true;
@@ -59,34 +171,32 @@ async function ask(q) {
   scroll();
   try {
     const res = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question: q }) });
+    if (currentRequest !== requestId) return;
     typing.remove();
     addBot(await res.json());
   } catch {
+    if (currentRequest !== requestId) return;
     typing.remove();
     addBot({ status: "not_covered", answer: "Something went wrong. Please try again.", sources: [] });
+  } finally {
+    if (currentRequest === requestId) sendBtn.disabled = false;
   }
-  sendBtn.disabled = false;
-  input.focus();
+  if (currentRequest === requestId) input.focus();
 }
 
 form.onsubmit = (e) => { e.preventDefault(); ask(input.value); };
 $("dClose").onclick = () => ($("drawer").hidden = true);
+$("historyBtn").onclick = showHistory;
+$("historyClose").onclick = () => ($("historyDrawer").hidden = true);
+newChatBtn.onclick = startNewChat;
 
-$("reportBtn").onclick = async () => {
-  const s = await (await fetch("/api/report")).json();
-  $("dTitle").textContent = "Run report";
-  $("dMeta").textContent = `All ${s.total} sample questions`;
-  const body = $("dBody");
-  body.replaceChildren();
-  const grid = el("div", "stats");
-  [["Answered", s.answered], ["Could not answer", s.could_not_answer], ["Not in help centre", s.not_covered], ["Promises declined", s.promises_declined]]
-    .forEach(([k, v]) => { const c = el("div", "stat"); c.append(el("b", "", v), el("span", "", k)); grid.append(c); });
-  body.append(grid, el("p", "note", "Not answered: " + (s.unanswered_ids.join(", ") || "none")));
-  $("drawer").hidden = false;
-};
+showWelcome();
+restoreActiveChat();
 
 fetch("/api/meta").then((r) => r.json()).then((m) => {
   $("mode").textContent = m.live ? "Live model · answers from " + m.articles + " articles" : "Offline demo · answers from " + m.articles + " articles";
-  m.suggestions.forEach((q) => { const c = el("button", "chip", q); c.type = "button"; c.onclick = () => ask(q); $("chips").append(c); });
+  suggestions = m.suggestions;
+  const chips = $("chips");
+  if (chips) showWelcome();
 });
 input.focus();
